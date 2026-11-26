@@ -1,210 +1,161 @@
-
 <!DOCTYPE html>
-<html lang="en">
+<html lang="hi">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SLIDE MASTER</title>
+<title>Slide Master</title>
 <style>
-*{box-sizing:border-box}
-body{
-margin:0;
-padding:20px 12px;
-min-height:100vh;
-background:linear-gradient(135deg,#10152f,#253b80);
-color:white;
-font-family:Arial,sans-serif;
-text-align:center;
+body {
+  margin: 0;
+  padding: 20px;
+  background: #101827;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
 }
-h1{color:#ffd54a;font-size:32px}
-.panel{
-max-width:430px;
-margin:auto;
-padding:18px;
-border-radius:20px;
-background:#ffffff18;
+h1 { color: #45e6a5; }
+input {
+  padding: 12px;
+  border-radius: 10px;
+  border: none;
+  font-size: 17px;
+  width: 75%;
+  max-width: 280px;
 }
-.stats{display:flex;gap:8px;margin:15px 0}
-.stat{
-flex:1;
-padding:12px 5px;
-border-radius:10px;
-background:#101a42;
+#player {
+  color: #45e6a5;
+  font-size: 22px;
+  font-weight: bold;
+  margin: 20px;
 }
-.stat strong{
-display:block;
-color:#ffd54a;
-font-size:20px;
-margin-top:5px;
+#board {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+  max-width: 330px;
+  margin: 25px auto;
 }
-select,button{
-padding:12px;
-border:0;
-border-radius:10px;
-font-weight:bold;
-cursor:pointer;
+.tile {
+  background: #2369c8;
+  color: white;
+  border: none;
+  border-radius: 12px;
+  aspect-ratio: 1;
+  font-size: 30px;
+  font-weight: bold;
 }
-#board{
-display:grid;
-grid-template-columns:repeat(4,1fr);
-gap:8px;
-padding:9px;
-background:#101a42;
-border-radius:15px;
-aspect-ratio:1;
-}
-.tile{
-background:linear-gradient(145deg,#ffd95a,#ff9f28);
-color:#17234e;
-font-size:clamp(20px,6vw,32px);
-font-weight:bold;
-box-shadow:0 4px 0 #b86b12;
-}
-.empty{background:#26335e;box-shadow:none}
-.controls{display:flex;gap:10px;margin-top:18px}
-.controls button{
-flex:1;
-background:#ffd54a;
-color:#17234e;
-}
-#message{
-margin-top:18px;
-color:#aaffc4;
-min-height:25px;
+.empty { visibility: hidden; }
+button.action {
+  padding: 12px 24px;
+  margin: 8px;
+  border: none;
+  border-radius: 10px;
+  background: #45e6a5;
+  font-size: 17px;
+  font-weight: bold;
 }
 </style>
 </head>
 <body>
+
 <h1>🎮 SLIDE MASTER</h1>
-<p>Ultimate Number Puzzle Game</p>
-<div class="panel">
-<select id="size">
-<option value="3">Easy 3×3</option>
-<option value="4" selected>Medium 4×4</option>
-<option value="5">Hard 5×5</option>
-</select>
-<div class="stats">
-<div class="stat">Moves<strong id="moves">0</strong></div>
-<div class="stat">Time<strong id="timer">00:00</strong></div>
-<div class="stat">Best<strong id="best">--</strong></div>
-</div>
+
+<p>अपना नाम लिखो:</p>
+<input id="nameInput" placeholder="यहाँ अपना नाम लिखें">
+
+<div id="player">Player: Guest</div>
+
+<h2>Number Puzzle</h2>
 <div id="board"></div>
-<div class="controls">
-<button onclick="newGame()">🔄 Restart</button>
-<button onclick="showHint()">💡 Hint</button>
-</div>
-<div id="message">Arrange numbers in order!</div>
-</div>
+
+<p id="status">नंबरों को सही क्रम में लगाओ!</p>
+
+<button class="action" onclick="shuffle()">New Game</button>
+
 <script>
-let size=4,tiles=[],moves=0,seconds=0;
-let interval=null,started=false;
+const input = document.getElementById("nameInput");
+const player = document.getElementById("player");
+const board = document.getElementById("board");
+const statusText = document.getElementById("status");
 
-function solvedBoard(){
-return Array.from({length:size*size},
-(_,i)=>i===size*size-1?0:i+1);
+input.value = localStorage.getItem("playerName") || "";
+
+function updateName() {
+  const name = input.value.trim() || "Guest";
+  player.textContent = "Player: " + name;
+  localStorage.setItem("playerName", input.value);
 }
 
-function neighbors(i){
-let r=Math.floor(i/size),c=i%size,a=[];
-if(r>0)a.push(i-size);
-if(r<size-1)a.push(i+size);
-if(c>0)a.push(i-1);
-if(c<size-1)a.push(i+1);
-return a;
+input.addEventListener("input", updateName);
+updateName();
+
+let numbers = [1,2,3,4,5,6,7,8,0];
+
+function draw() {
+  board.innerHTML = "";
+
+  numbers.forEach((number, index) => {
+    const tile = document.createElement("button");
+    tile.className = number === 0 ? "tile empty" : "tile";
+    tile.textContent = number || "";
+    tile.addEventListener("click", () => move(index));
+    board.appendChild(tile);
+  });
 }
 
-function swap(a,b){
-[tiles[a],tiles[b]]=[tiles[b],tiles[a]];
+function move(index) {
+  const empty = numbers.indexOf(0);
+
+  const neighbors = [
+    empty - 3, empty + 3,
+    empty - 1, empty + 1
+  ];
+
+  const valid = neighbors.includes(index) &&
+    !(Math.abs(index - empty) === 1 &&
+      Math.floor(index / 3) !== Math.floor(empty / 3));
+
+  if (!valid) return;
+
+  [numbers[index], numbers[empty]] =
+    [numbers[empty], numbers[index]];
+
+  draw();
+
+  if (numbers.join(",") === "1,2,3,4,5,6,7,8,0") {
+    statusText.textContent =
+      "🎉 Congratulations " +
+      (input.value.trim() || "Player") + "!";
+  }
 }
 
-function newGame(){
-clearInterval(interval);
-size=Number(document.getElementById("size").value);
-tiles=solvedBoard();
-moves=0;
-seconds=0;
-started=false;
-let empty=tiles.length-1,previous=-1;
+function shuffle() {
+  numbers = [1,2,3,4,5,6,7,8,0];
 
-for(let i=0;i<250;i++){
-let options=neighbors(empty).filter(x=>x!==previous);
-let next=options[Math.floor(Math.random()*options.length)];
-swap(empty,next);
-previous=empty;
-empty=next;
+  for (let i = 0; i < 150; i++) {
+    const empty = numbers.indexOf(0);
+    const possible = [
+      empty - 3, empty + 3,
+      empty - 1, empty + 1
+    ].filter(index =>
+      index >= 0 && index < 9 &&
+      !(Math.abs(index - empty) === 1 &&
+        Math.floor(index / 3) !== Math.floor(empty / 3))
+    );
+
+    const choice =
+      possible[Math.floor(Math.random() * possible.length)];
+
+    [numbers[empty], numbers[choice]] =
+      [numbers[choice], numbers[empty]];
+  }
+
+  statusText.textContent = "खेल शुरू करो!";
+  draw();
 }
 
-document.getElementById("message").textContent="Arrange numbers in order!";
-updateStats();
-render();
-}
-
-function render(){
-let board=document.getElementById("board");
-board.style.gridTemplateColumns=`repeat(${size},1fr)`;
-board.innerHTML="";
-tiles.forEach((value,index)=>{
-let b=document.createElement("button");
-b.className=value===0?"tile empty":"tile";
-b.textContent=value||"";
-b.onclick=()=>moveTile(index);
-board.appendChild(b);
-});
-}
-
-function moveTile(index){
-if(isSolved())return;
-let empty=tiles.indexOf(0);
-if(!neighbors(empty).includes(index))return;
-
-if(!started){
-started=true;
-interval=setInterval(()=>{
-seconds++;
-updateStats();
-},1000);
-}
-
-swap(index,empty);
-moves++;
-updateStats();
-render();
-
-if(isSolved()){
-clearInterval(interval);
-let key="slideBest"+size;
-let old=Number(localStorage.getItem(key)||999999);
-if(moves<old)localStorage.setItem(key,moves);
-updateStats();
-document.getElementById("message").textContent="🏆 Congratulations! You Won!";
-}
-}
-
-function isSolved(){
-return tiles.every((v,i)=>
-v===(i===tiles.length-1?0:i+1));
-}
-
-function updateStats(){
-document.getElementById("moves").textContent=moves;
-let m=Math.floor(seconds/60),s=seconds%60;
-document.getElementById("timer").textContent=
-String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");
-let best=localStorage.getItem("slideBest"+size);
-document.getElementById("best").textContent=best?best+" moves":"--";
-}
-
-function showHint(){
-let empty=tiles.indexOf(0);
-let options=neighbors(empty);
-let correct=options.find(i=>tiles[i]===empty+1);
-document.getElementById("message").textContent=
-correct!==undefined?"💡 Try moving tile "+tiles[correct]:
-"💡 Move a tile next to the empty space!";
-}
-
-document.getElementById("size").onchange=newGame;
-newGame();
+shuffle();
 </script>
+
 </body>
 </html>
